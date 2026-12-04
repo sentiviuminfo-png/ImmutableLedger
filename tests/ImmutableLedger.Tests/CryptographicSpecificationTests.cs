@@ -200,7 +200,7 @@ public sealed class LiveDatabaseIntegrationTests
         var e2 = await ledger.AppendAsync("dpp:pg-001", "Shipped", new { Carrier = "DHL" }, "factory-1", "ctx-2", "sig-2");
 
         var verify = await ledger.VerifyStreamAsync("dpp:pg-001");
-        Assert.True(verify.IsValid);
+        Assert.True(verify.IsValid, string.Join("; ", verify.Issues.Select(i => $"{i.Kind}@{i.SequenceNumber}: {i.Message}")));
         Assert.Equal(2, verify.EntriesVerified);
         Assert.Equal(e2.EntryHash, verify.LatestHash);
 

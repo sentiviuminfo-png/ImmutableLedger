@@ -53,6 +53,7 @@ public sealed class PostgreSqlImmutableLedgerStore : IImmutableLedgerStore
                 stream_id             TEXT         NOT NULL,
                 sequence_number       BIGINT       NOT NULL,
                 timestamp_utc         TIMESTAMPTZ  NOT NULL,
+                timestamp_ticks       BIGINT       NOT NULL,
                 event_type            TEXT         NOT NULL,
                 payload_json          TEXT         NOT NULL,
                 context_snapshot_hash TEXT         NULL,
@@ -100,21 +101,23 @@ public sealed class PostgreSqlImmutableLedgerStore : IImmutableLedgerStore
 
         var sql = $"""
             INSERT INTO "{_options.SchemaName}"."{_options.TableName}" (
-                entry_id, stream_id, sequence_number, timestamp_utc, event_type,
+                entry_id, stream_id, sequence_number, timestamp_utc, timestamp_ticks, event_type,
                 payload_json, context_snapshot_hash, actor_id, authority_signature,
                 previous_entry_hash, entry_hash
             ) VALUES (
-                @entry_id, @stream_id, @sequence_number, @timestamp_utc, @event_type,
+                @entry_id, @stream_id, @sequence_number, @timestamp_utc, @timestamp_ticks, @event_type,
                 @payload_json, @context_snapshot_hash, @actor_id, @authority_signature,
                 @previous_entry_hash, @entry_hash
             );
             """;
 
+        var utc = entry.TimestampUtc.ToUniversalTime();
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("entry_id", entry.EntryId);
         cmd.Parameters.AddWithValue("stream_id", entry.StreamId);
         cmd.Parameters.AddWithValue("sequence_number", entry.SequenceNumber);
-        cmd.Parameters.AddWithValue("timestamp_utc", entry.TimestampUtc.ToUniversalTime());
+        cmd.Parameters.AddWithValue("timestamp_utc", utc);
+        cmd.Parameters.AddWithValue("timestamp_ticks", utc.Ticks);
         cmd.Parameters.AddWithValue("event_type", entry.EventType);
         cmd.Parameters.AddWithValue("payload_json", entry.PayloadJson);
         cmd.Parameters.AddWithValue("context_snapshot_hash", (object?)entry.ContextSnapshotHash ?? DBNull.Value);
@@ -137,7 +140,7 @@ public sealed class PostgreSqlImmutableLedgerStore : IImmutableLedgerStore
     {
         await using var conn = await OpenConnectionAsync(ct).ConfigureAwait(false);
         var sql = $"""
-            SELECT entry_id, stream_id, sequence_number, timestamp_utc, event_type,
+            SELECT entry_id, stream_id, sequence_number, timestamp_ticks, event_type,
                    payload_json, context_snapshot_hash, actor_id, authority_signature,
                    previous_entry_hash, entry_hash
             FROM "{_options.SchemaName}"."{_options.TableName}"
@@ -167,7 +170,7 @@ public sealed class PostgreSqlImmutableLedgerStore : IImmutableLedgerStore
         await using var conn = await OpenConnectionAsync(ct).ConfigureAwait(false);
         var limitClause = maxCount.HasValue ? "LIMIT @max_count" : string.Empty;
         var sql = $"""
-            SELECT entry_id, stream_id, sequence_number, timestamp_utc, event_type,
+            SELECT entry_id, stream_id, sequence_number, timestamp_ticks, event_type,
                    payload_json, context_snapshot_hash, actor_id, authority_signature,
                    previous_entry_hash, entry_hash
             FROM "{_options.SchemaName}"."{_options.TableName}"
@@ -226,7 +229,7 @@ public sealed class PostgreSqlImmutableLedgerStore : IImmutableLedgerStore
             EntryId: reader.GetGuid(0),
             StreamId: reader.GetString(1),
             SequenceNumber: reader.GetInt64(2),
-            TimestampUtc: reader.GetFieldValue<DateTime>(3).ToUniversalTime(),
+            TimestampUtc: new DateTime(reader.GetInt64(3), DateTimeKind.Utc),
             EventType: reader.GetString(4),
             PayloadJson: reader.GetString(5),
             ContextSnapshotHash: reader.IsDBNull(6) ? null : reader.GetString(6),
