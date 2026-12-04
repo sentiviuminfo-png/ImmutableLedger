@@ -14,15 +14,24 @@
     <Description>Stream-partitioned, SHA-256 hash-chained immutable ledger for .NET with pluggable storage tiers.</Description>
     <Copyright>Copyright © Sentivium</Copyright>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
-    <RepositoryUrl>https://github.com/Sentivium/ImmutableLedger</RepositoryUrl>
-    <PackageProjectUrl>https://github.com/Sentivium/ImmutableLedger</PackageProjectUrl>
-    <PackageTags>immutable;ledger;audit;cryptography;sha256;tamper-evident;event-sourcing;compliance;gxp</PackageTags>
+    <RepositoryType>git</RepositoryType>
+    <RepositoryUrl>https://github.com/sentiviuminfo-png/ImmutableLedger</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/sentiviuminfo-png/ImmutableLedger</PackageProjectUrl>
+    <PackageTags>immutable;ledger;audit;cryptography;sha256;tamper-evident;event-sourcing;compliance;gxp;dpp</PackageTags>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <Deterministic>true</Deterministic>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <GenerateDocumentationFile Condition="!$(MSBuildProjectName.EndsWith('.Tests'))">true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
     <PackageOutputPath>$(MSBuildThisFileDirectory)artifacts\packages</PackageOutputPath>
     <PackageReadmeFile Condition="Exists('$(MSBuildProjectDirectory)\README.md')">README.md</PackageReadmeFile>
   </PropertyGroup>
+
+  <ItemGroup Condition="!$(MSBuildProjectName.EndsWith('.Tests'))">
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="8.0.0" PrivateAssets="All" />
+  </ItemGroup>
 
   <ItemGroup Condition="Exists('$(MSBuildProjectDirectory)\README.md')">
     <None Include="$(MSBuildProjectDirectory)\README.md" Pack="true" PackagePath="\" />

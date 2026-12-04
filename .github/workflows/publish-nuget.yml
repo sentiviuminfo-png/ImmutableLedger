@@ -1,0 +1,121 @@
+name: Publish NuGet Packages
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Optional NuGet package version override (e.g. 0.5.1 or 0.6.0-preview.1). Leave blank to use Directory.Build.props.'
+        required: false
+        type: string
+      dry_run:
+        description: 'Build, test, and pack without pushing to NuGet.org'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  publish:
+    name: Build, Test & Publish to NuGet.org
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Resolve package version
+        id: version
+        shell: bash
+        run: |
+          VERSION=""
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${{ inputs.version }}" ]; then
+            VERSION="${{ inputs.version }}"
+          elif [ "${{ github.event_name }}" = "release" ]; then
+            TAG="${{ github.event.release.tag_name }}"
+            VERSION="${TAG#v}"
+          elif [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            TAG="${{ github.ref_name }}"
+            VERSION="${TAG#v}"
+          fi
+          echo "package_version=$VERSION" >> "$GITHUB_OUTPUT"
+          if [ -n "$VERSION" ]; then
+            echo "Using package version: $VERSION"
+          else
+            echo "Using default VersionPrefix from Directory.Build.props"
+          fi
+
+      - name: Restore dependencies
+        run: dotnet restore ImmutableLedger.sln
+
+      - name: Build solution
+        run: |
+          if [ -n "${{ steps.version.outputs.package_version }}" ]; then
+            dotnet build ImmutableLedger.sln --configuration Release --no-restore -p:ContinuousIntegrationBuild=true -p:Version="${{ steps.version.outputs.package_version }}"
+          else
+            dotnet build ImmutableLedger.sln --configuration Release --no-restore -p:ContinuousIntegrationBuild=true
+          fi
+
+      - name: Run unit tests
+        run: dotnet test ImmutableLedger.sln --configuration Release --no-build --verbosity normal
+
+      - name: Pack NuGet packages
+        run: |
+          if [ -n "${{ steps.version.outputs.package_version }}" ]; then
+            dotnet pack ImmutableLedger.sln --configuration Release --no-build --output ./artifacts/packages -p:ContinuousIntegrationBuild=true -p:PackageVersion="${{ steps.version.outputs.package_version }}"
+          else
+            dotnet pack ImmutableLedger.sln --configuration Release --no-build --output ./artifacts/packages -p:ContinuousIntegrationBuild=true
+          fi
+          ls -la ./artifacts/packages
+
+      - name: Upload NuGet package artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: nuget-packages-${{ steps.version.outputs.package_version || 'default' }}
+          path: |
+            ./artifacts/packages/*.nupkg
+            ./artifacts/packages/*.snupkg
+          retention-days: 30
+
+      - name: Verify NUGET_USER variable is configured
+        if: ${{ inputs.dry_run != true }}
+        shell: bash
+        run: |
+          if [ -z "${{ vars.NUGET_USER }}" ]; then
+            echo "::error::NUGET_USER repository variable is not set. Add your NuGet.org username under Settings -> Secrets and variables -> Actions -> Variables."
+            exit 1
+          fi
+
+      - name: Authenticate with NuGet.org (Trusted Publishing)
+        id: nuget-login
+        if: ${{ inputs.dry_run != true }}
+        uses: NuGet/login@v1
+        with:
+          user: ${{ vars.NUGET_USER }}
+
+      - name: Push packages to NuGet.org
+        if: ${{ inputs.dry_run != true }}
+        run: |
+          dotnet nuget push "./artifacts/packages/*.nupkg" \
+            --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" \
+            --source https://api.nuget.org/v3/index.json \
+            --skip-duplicate
+
+      - name: Attach packages to GitHub Release
+        if: ${{ github.event_name == 'release' && inputs.dry_run != true }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ github.event.release.tag_name }}" \
+            ./artifacts/packages/*.nupkg \
+            ./artifacts/packages/*.snupkg \
+            --clobber
