@@ -6,8 +6,8 @@ Security fixes are applied to the latest minor release line of `ImmutableLedger`
 
 | Version | Supported |
 | :--- | :--- |
-| `0.5.x` | Yes |
-| `< 0.5.0` | No |
+| `0.6.x` | Yes |
+| `< 0.6.0` | No |
 
 ## Reporting a Vulnerability
 
