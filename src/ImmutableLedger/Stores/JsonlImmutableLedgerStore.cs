@@ -3,6 +3,9 @@ using System.Text.Json;
 
 namespace ImmutableLedger.Stores;
 
+/// <summary>
+/// Append-only newline-delimited JSON (JSONL) file-backed <see cref="IImmutableLedgerStore"/> with zero external dependencies.
+/// </summary>
 public sealed class JsonlImmutableLedgerStore : IImmutableLedgerStore
 {
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web)
@@ -13,6 +16,11 @@ public sealed class JsonlImmutableLedgerStore : IImmutableLedgerStore
     private readonly string _filePath;
     private readonly SemaphoreSlim _fileGate = new(1, 1);
 
+    /// <summary>
+    /// Initializes a new <see cref="JsonlImmutableLedgerStore"/> writing to <paramref name="filePath"/>.
+    /// </summary>
+    /// <param name="filePath">Path to the JSONL ledger file (created automatically on initialization).</param>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="filePath"/> is null or whitespace.</exception>
     public JsonlImmutableLedgerStore(string filePath)
     {
         if (string.IsNullOrWhiteSpace(filePath))
@@ -21,9 +29,15 @@ public sealed class JsonlImmutableLedgerStore : IImmutableLedgerStore
         _filePath = Path.GetFullPath(filePath);
     }
 
+    /// <inheritdoc />
     public string ProviderName => "JSONL";
+
+    /// <summary>
+    /// Gets the resolved full path of the backing JSONL file.
+    /// </summary>
     public string FilePath => _filePath;
 
+    /// <inheritdoc />
     public Task EnsureInitializedAsync(CancellationToken ct = default)
     {
         var directory = Path.GetDirectoryName(_filePath);
@@ -40,6 +54,7 @@ public sealed class JsonlImmutableLedgerStore : IImmutableLedgerStore
         return Task.CompletedTask;
     }
 
+    /// <inheritdoc />
     public async Task AppendAsync(LedgerEntry entry, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(entry);
@@ -73,6 +88,7 @@ public sealed class JsonlImmutableLedgerStore : IImmutableLedgerStore
         }
     }
 
+    /// <inheritdoc />
     public async Task<LedgerEntry?> GetLatestEntryAsync(string streamId, CancellationToken ct = default)
     {
         await _fileGate.WaitAsync(ct).ConfigureAwait(false);
@@ -90,6 +106,7 @@ public sealed class JsonlImmutableLedgerStore : IImmutableLedgerStore
         }
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<LedgerEntry>> ReadStreamAsync(
         string streamId,
         long fromSequenceNumber = 1,
@@ -117,6 +134,7 @@ public sealed class JsonlImmutableLedgerStore : IImmutableLedgerStore
         }
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<string>> ListStreamsAsync(CancellationToken ct = default)
     {
         await _fileGate.WaitAsync(ct).ConfigureAwait(false);

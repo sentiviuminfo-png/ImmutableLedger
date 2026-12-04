@@ -4,10 +4,17 @@ using System.Text;
 
 namespace ImmutableLedger.Hashing;
 
+/// <summary>
+/// Default <see cref="ILedgerHashProvider"/> implementing the <c>v1</c> length-prefixed canonical SHA-256 hash-chain specification.
+/// </summary>
 public sealed class Sha256LedgerHashProvider : ILedgerHashProvider
 {
+    /// <summary>
+    /// Gets the shared singleton instance of <see cref="Sha256LedgerHashProvider"/>.
+    /// </summary>
     public static Sha256LedgerHashProvider Default { get; } = new();
 
+    /// <inheritdoc />
     public string ComputeHash(
         Guid entryId,
         string streamId,

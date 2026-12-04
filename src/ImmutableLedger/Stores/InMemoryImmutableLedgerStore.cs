@@ -2,15 +2,21 @@ using System.Collections.Concurrent;
 
 namespace ImmutableLedger.Stores;
 
+/// <summary>
+/// Thread-safe in-memory <see cref="IImmutableLedgerStore"/> intended for unit testing and local prototyping.
+/// </summary>
 public sealed class InMemoryImmutableLedgerStore : IImmutableLedgerStore
 {
     private readonly ConcurrentDictionary<string, List<LedgerEntry>> _streams = new(StringComparer.Ordinal);
     private readonly object _sync = new();
 
+    /// <inheritdoc />
     public string ProviderName => "InMemory";
 
+    /// <inheritdoc />
     public Task EnsureInitializedAsync(CancellationToken ct = default) => Task.CompletedTask;
 
+    /// <inheritdoc />
     public Task AppendAsync(LedgerEntry entry, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(entry);
@@ -28,6 +34,7 @@ public sealed class InMemoryImmutableLedgerStore : IImmutableLedgerStore
         return Task.CompletedTask;
     }
 
+    /// <inheritdoc />
     public Task<LedgerEntry?> GetLatestEntryAsync(string streamId, CancellationToken ct = default)
     {
         lock (_sync)
@@ -41,6 +48,7 @@ public sealed class InMemoryImmutableLedgerStore : IImmutableLedgerStore
         }
     }
 
+    /// <inheritdoc />
     public Task<IReadOnlyList<LedgerEntry>> ReadStreamAsync(
         string streamId,
         long fromSequenceNumber = 1,
@@ -67,6 +75,7 @@ public sealed class InMemoryImmutableLedgerStore : IImmutableLedgerStore
         }
     }
 
+    /// <inheritdoc />
     public Task<IReadOnlyList<string>> ListStreamsAsync(CancellationToken ct = default)
     {
         lock (_sync)
@@ -75,6 +84,9 @@ public sealed class InMemoryImmutableLedgerStore : IImmutableLedgerStore
         }
     }
 
+    /// <summary>
+    /// Clears all stored streams from memory. Intended for test cleanup.
+    /// </summary>
     public void Reset()
     {
         lock (_sync)
@@ -83,6 +95,13 @@ public sealed class InMemoryImmutableLedgerStore : IImmutableLedgerStore
         }
     }
 
+    /// <summary>
+    /// Intentionally mutates the stored <see cref="LedgerEntry.PayloadJson"/> of an existing entry without updating its hash,
+    /// allowing tests to assert tamper detection via <see cref="IImmutableLedger.VerifyStreamAsync"/>.
+    /// </summary>
+    /// <param name="entryId">Identifier of the entry to tamper with.</param>
+    /// <param name="tamperedPayloadJson">Replacement JSON payload.</param>
+    /// <returns><see langword="true"/> if the entry was found and mutated; otherwise <see langword="false"/>.</returns>
     public bool SimulateTamperForTesting(Guid entryId, string tamperedPayloadJson)
     {
         lock (_sync)

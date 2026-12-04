@@ -4,15 +4,31 @@ using ImmutableLedger.Hashing;
 
 namespace ImmutableLedger;
 
+/// <summary>
+/// Configuration options for <see cref="ImmutableLedgerClient"/>.
+/// </summary>
 public sealed class ImmutableLedgerOptions
 {
+    /// <summary>
+    /// Gets or sets the maximum number of retry attempts when an optimistic concurrency conflict occurs on a stream.
+    /// Defaults to <c>5</c>.
+    /// </summary>
     public int MaxConcurrencyRetries { get; set; } = 5;
+
+    /// <summary>
+    /// Gets or sets the <see cref="JsonSerializerOptions"/> used by generic <see cref="IImmutableLedger.AppendAsync{TPayload}"/> calls.
+    /// Defaults to compact <see cref="JsonSerializerDefaults.Web"/> serialization.
+    /// </summary>
     public JsonSerializerOptions JsonSerializerOptions { get; set; } = new(JsonSerializerDefaults.Web)
     {
         WriteIndented = false
     };
 }
 
+/// <summary>
+/// Thread-safe default implementation of <see cref="IImmutableLedger"/> that coordinates per-stream locking,
+/// optimistic concurrency retries, SHA-256 hash chaining, and full stream verification.
+/// </summary>
 public sealed class ImmutableLedgerClient : IImmutableLedger
 {
     private readonly IImmutableLedgerStore _store;
@@ -21,6 +37,12 @@ public sealed class ImmutableLedgerClient : IImmutableLedger
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _streamLocks = new(StringComparer.Ordinal);
     private int _initialized;
 
+    /// <summary>
+    /// Initializes a new <see cref="ImmutableLedgerClient"/> backed by the specified <paramref name="store"/>.
+    /// </summary>
+    /// <param name="store">The underlying persistence backend.</param>
+    /// <param name="hashProvider">Optional hash provider; defaults to <see cref="Sha256LedgerHashProvider.Default"/>.</param>
+    /// <param name="options">Optional client options; defaults to a new <see cref="ImmutableLedgerOptions"/> instance.</param>
     public ImmutableLedgerClient(
         IImmutableLedgerStore store,
         ILedgerHashProvider? hashProvider = null,
@@ -31,8 +53,10 @@ public sealed class ImmutableLedgerClient : IImmutableLedger
         _options = options ?? new ImmutableLedgerOptions();
     }
 
+    /// <inheritdoc />
     public string ProviderName => _store.ProviderName;
 
+    /// <inheritdoc />
     public async Task EnsureInitializedAsync(CancellationToken ct = default)
     {
         if (Volatile.Read(ref _initialized) == 1)
@@ -44,6 +68,7 @@ public sealed class ImmutableLedgerClient : IImmutableLedger
         Volatile.Write(ref _initialized, 1);
     }
 
+    /// <inheritdoc />
     public async Task<LedgerEntry> AppendAsync(LedgerAppendRequest request, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -118,6 +143,7 @@ public sealed class ImmutableLedgerClient : IImmutableLedger
         }
     }
 
+    /// <inheritdoc />
     public Task<LedgerEntry> AppendAsync<TPayload>(
         string streamId,
         string eventType,
@@ -137,6 +163,7 @@ public sealed class ImmutableLedgerClient : IImmutableLedger
             AuthoritySignature: authoritySignature), ct);
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<LedgerEntry>> GetStreamAsync(
         string streamId,
         long fromSequenceNumber = 1,
@@ -150,6 +177,7 @@ public sealed class ImmutableLedgerClient : IImmutableLedger
         return await _store.ReadStreamAsync(streamId, fromSequenceNumber, maxCount, ct).ConfigureAwait(false);
     }
 
+    /// <inheritdoc />
     public async Task<LedgerEntry?> GetLatestAsync(string streamId, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(streamId))
@@ -159,12 +187,14 @@ public sealed class ImmutableLedgerClient : IImmutableLedger
         return await _store.GetLatestEntryAsync(streamId, ct).ConfigureAwait(false);
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<string>> ListStreamsAsync(CancellationToken ct = default)
     {
         await EnsureInitializedAsync(ct).ConfigureAwait(false);
         return await _store.ListStreamsAsync(ct).ConfigureAwait(false);
     }
 
+    /// <inheritdoc />
     public async Task<LedgerVerificationResult> VerifyStreamAsync(string streamId, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(streamId))
@@ -224,6 +254,7 @@ public sealed class ImmutableLedgerClient : IImmutableLedger
             Issues: issues);
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<LedgerVerificationResult>> VerifyAllAsync(CancellationToken ct = default)
     {
         await EnsureInitializedAsync(ct).ConfigureAwait(false);

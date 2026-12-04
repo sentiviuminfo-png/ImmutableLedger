@@ -1,0 +1,51 @@
+# ImmutableLedger
+
+> Independent, stream-partitioned, SHA-256 hash-chained immutable ledger suite for .NET 8+ with pluggable storage tiers (InMemory, JSONL, SQLite, SQL Server Ledger, PostgreSQL, immudb, Azure Confidential Ledger).
+
+## Documentation
+
+- [README.md](README.md): Overview, use cases (Digital Product Passports, AI agent auditing, GxP/compliance, financial audit trails), architecture diagram, storage tier guide, and C# quick starts.
+- [SPEC.md](SPEC.md): Normative `v1` length-prefixed canonical SHA-256 hash-chain specification, cross-language golden test vectors, and standalone Python 3 verifier.
+- [AGENTS.md](AGENTS.md): Repository architecture, invariants, and build/test commands for coding agents.
+- [SECURITY.md](SECURITY.md): Private vulnerability reporting policy and security scope.
+- [CONTRIBUTING.md](CONTRIBUTING.md): Contribution workflow and coding standards.
+- [LICENSE](LICENSE): Apache License 2.0.
+
+## NuGet Packages
+
+- `ImmutableLedger` — Core abstractions (`IImmutableLedger`, `IImmutableLedgerStore`, `ILedgerHashProvider`), `ImmutableLedgerClient`, `Sha256LedgerHashProvider`, `InMemoryImmutableLedgerStore`, `JsonlImmutableLedgerStore`. Zero external dependencies.
+- `ImmutableLedger.Sqlite` — Embedded SQLite (`SqliteImmutableLedgerStore`) with WAL mode (`synchronous=FULL`) and `BEFORE UPDATE`/`BEFORE DELETE` triggers.
+- `ImmutableLedger.SqlServer` — SQL Server 2022 / Azure SQL (`SqlServerImmutableLedgerStore`) with native `LEDGER = ON (APPEND_ONLY = ON)` tables and `INSTEAD OF UPDATE, DELETE` trigger fallback.
+- `ImmutableLedger.PostgreSql` — PostgreSQL (`PostgreSqlImmutableLedgerStore`) with `BEFORE UPDATE OR DELETE` trigger (`ERRCODE = '42501'`) and lossless 100ns tick storage (`timestamp_ticks`).
+- `ImmutableLedger.ImmuDb` — immudb (`ImmuDbImmutableLedgerStore`) with Merkle-verified `VerifiedSet`/`VerifiedGet`.
+- `ImmutableLedger.AzureConfidentialLedger` — Azure Confidential Ledger (`AzureConfidentialLedgerStore`) backed by hardware TEEs.
+
+## Minimal C# Integration Example
+
+```csharp
+using ImmutableLedger;
+using ImmutableLedger.Sqlite;
+
+var store = SqliteImmutableLedgerStore.FromFile("audit-ledger.db");
+IImmutableLedger ledger = new ImmutableLedgerClient(store);
+
+LedgerEntry entry = await ledger.AppendAsync(
+    streamId: "dpp:gtin-04012345678901:sn-99421",
+    eventType: "ProductManufactured",
+    payload: new { Gtin = "04012345678901", Serial = "99421" },
+    actorId: "org:factory-stuttgart-01",
+    contextSnapshotHash: "sha256:bom-9f8e7d",
+    authoritySignature: "cert:iso14067-auditor-eu-118");
+
+LedgerVerificationResult result = await ledger.VerifyStreamAsync("dpp:gtin-04012345678901:sn-99421");
+// result.IsValid == true, result.EntriesVerified == 1, result.Issues is empty
+```
+
+## Key API Types (`namespace ImmutableLedger`)
+
+- `IImmutableLedger`: Primary client interface (`EnsureInitializedAsync`, `AppendAsync`, `GetStreamAsync`, `GetLatestAsync`, `ListStreamsAsync`, `VerifyStreamAsync`, `VerifyAllAsync`).
+- `ImmutableLedgerClient`: Thread-safe implementation with per-stream `SemaphoreSlim` locking and optimistic concurrency retry (`ImmutableLedgerOptions.MaxConcurrencyRetries`).
+- `IImmutableLedgerStore`: Pluggable storage backend contract.
+- `ILedgerHashProvider` / `ImmutableLedger.Hashing.Sha256LedgerHashProvider`: Computes `v1` length-prefixed canonical SHA-256 entry hashes.
+- `LedgerEntry`, `LedgerAppendRequest`, `LedgerVerificationResult`, `LedgerVerificationIssue`, `LedgerVerificationIssueKind` (`SequenceGap`, `BrokenPreviousHash`, `InvalidEntryHash`).
+- `LedgerConcurrencyException`, `LedgerImmutabilityException`, `LedgerConstants.GenesisHash`.
