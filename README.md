@@ -1,6 +1,7 @@
 # ImmutableLedger
 
 [![CI](https://github.com/sentiviuminfo-png/ImmutableLedger/actions/workflows/ci.yml/badge.svg)](https://github.com/sentiviuminfo-png/ImmutableLedger/actions/workflows/ci.yml)
+[![Integration Tests](https://github.com/sentiviuminfo-png/ImmutableLedger/actions/workflows/integration-tests.yml/badge.svg)](https://github.com/sentiviuminfo-png/ImmutableLedger/actions/workflows/integration-tests.yml)
 [![NuGet](https://img.shields.io/nuget/v/ImmutableLedger.svg)](https://www.nuget.org/packages/ImmutableLedger/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
@@ -122,6 +123,8 @@ Fields included in the hash digest (in order):
 
 **Why length-prefixing?** Simple delimiter-concatenated hashes (like `a|b|c`) are vulnerable to field-boundary ambiguity if a payload or identifier contains the delimiter. Prefixing each field with its exact character length makes the canonical input unambiguous and collision-resistant across field boundaries.
 
+For the full wire format, golden test vectors, and a standalone zero-dependency Python 3 verifier, see **[SPEC.md](SPEC.md)**.
+
 ### 3. Concurrency Model
 - **In-process**: `ImmutableLedgerClient` serializes writes per `StreamId` via a `ConcurrentDictionary<string, SemaphoreSlim>` so unrelated streams proceed in parallel.
 - **Multi-process / Multi-node**: Storage backends enforce uniqueness on `(StreamId, SequenceNumber)` and throw `LedgerConcurrencyException` on conflict. `ImmutableLedgerClient` automatically reloads the latest stream head, recomputes the next sequence number and hash, and retries up to `ImmutableLedgerOptions.MaxConcurrencyRetries` (default `5`) with linear backoff.
@@ -215,12 +218,25 @@ Console.WriteLine($"Passport valid: {result.IsValid}, Events: {result.EntriesVer
 
 ---
 
-## Build, Test & Pack
+## Build, Test, Benchmarks & Pack
 
 ```bash
 dotnet restore
-dotnet test
+dotnet test -c Release
 dotnet pack -c Release
+```
+
+### Independent Cryptographic Verification
+See **[SPEC.md](SPEC.md)** for the `v1` canonical hash specification, cross-language golden test vectors (asserted in `CryptographicSpecificationTests`), and a standalone Python 3 script to reproduce digests outside .NET.
+
+### Live Database Integration Tests
+GitHub Actions runs live immutability tests against **PostgreSQL 16** (`BEFORE UPDATE OR DELETE` trigger enforcement) and **SQL Server 2022** (native `LEDGER = ON (APPEND_ONLY = ON)` and trigger fallback) via [integration-tests.yml](.github/workflows/integration-tests.yml). You can run them locally by setting `IMMUTABLELEDGER_PG_CONN` or `IMMUTABLELEDGER_SQLSERVER_CONN` before `dotnet test`.
+
+### Benchmarks
+Run the BenchmarkDotNet suite (SHA-256 `v1` hashing, InMemory/JSONL/SQLite WAL append throughput, and 1,000-entry stream verification):
+
+```bash
+dotnet run --project benchmarks/ImmutableLedger.Benchmarks/ImmutableLedger.Benchmarks.csproj -c Release
 ```
 
 ## Security & Contributing
