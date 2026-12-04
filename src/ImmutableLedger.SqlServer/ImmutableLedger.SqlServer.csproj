@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>ImmutableLedger.SqlServer</PackageId>
+    <AssemblyName>ImmutableLedger.SqlServer</AssemblyName>
+    <RootNamespace>ImmutableLedger.SqlServer</RootNamespace>
+    <Product>ImmutableLedger.SqlServer</Product>
+    <Description>SQL Server and Azure SQL Ledger storage tier for ImmutableLedger supporting native APPEND_ONLY ledger tables and fallback immutability triggers.</Description>
+    <PackageTags>immutable;ledger;sqlserver;azure-sql;sql-ledger;audit;sha256;compliance</PackageTags>
+    <IsPackable>true</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="5.2.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ImmutableLedger\ImmutableLedger.csproj" />
+  </ItemGroup>
+</Project>

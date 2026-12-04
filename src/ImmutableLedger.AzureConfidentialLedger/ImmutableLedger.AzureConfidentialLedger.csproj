@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>ImmutableLedger.AzureConfidentialLedger</PackageId>
+    <AssemblyName>ImmutableLedger.AzureConfidentialLedger</AssemblyName>
+    <RootNamespace>ImmutableLedger.AzureConfidentialLedger</RootNamespace>
+    <Product>ImmutableLedger.AzureConfidentialLedger</Product>
+    <Description>Azure Confidential Ledger (hardware TEE-backed) storage tier for ImmutableLedger using Azure.Security.ConfidentialLedger.</Description>
+    <PackageTags>immutable;ledger;azure;confidential-ledger;tee;sgx;audit;sha256;gxp;compliance</PackageTags>
+    <IsPackable>true</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Azure.Identity" Version="1.13.1" />
+    <PackageReference Include="Azure.Security.ConfidentialLedger" Version="1.3.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ImmutableLedger\ImmutableLedger.csproj" />
+  </ItemGroup>
+</Project>

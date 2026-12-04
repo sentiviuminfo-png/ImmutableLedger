@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>ImmutableLedger.PostgreSql</PackageId>
+    <AssemblyName>ImmutableLedger.PostgreSql</AssemblyName>
+    <RootNamespace>ImmutableLedger.PostgreSql</RootNamespace>
+    <Product>ImmutableLedger.PostgreSql</Product>
+    <Description>PostgreSQL storage tier for ImmutableLedger using Npgsql with database-level immutability triggers and stream-partitioned sequence enforcement.</Description>
+    <PackageTags>immutable;ledger;postgresql;npgsql;audit;sha256;tamper-evident;compliance</PackageTags>
+    <IsPackable>true</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Npgsql" Version="8.0.6" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ImmutableLedger\ImmutableLedger.csproj" />
+  </ItemGroup>
+</Project>

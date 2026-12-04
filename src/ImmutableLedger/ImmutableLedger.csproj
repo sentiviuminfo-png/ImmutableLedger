@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>ImmutableLedger</PackageId>
+    <AssemblyName>ImmutableLedger</AssemblyName>
+    <RootNamespace>ImmutableLedger</RootNamespace>
+    <Product>ImmutableLedger</Product>
+    <Description>Independent, stream-partitioned, SHA-256 hash-chained immutable ledger for .NET with pluggable storage backends (SQLite, SQL Server Ledger, PostgreSQL, immudb, Azure Confidential Ledger).</Description>
+    <PackageTags>immutable;ledger;audit;cryptography;sha256;tamper-evident;event-sourcing;compliance;gxp</PackageTags>
+    <IsPackable>true</IsPackable>
+  </PropertyGroup>
+</Project>

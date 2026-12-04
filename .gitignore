@@ -1,0 +1,10 @@
+bin/
+obj/
+artifacts/
+.vs/
+*.user
+*.suo
+*.db
+*.db-wal
+*.db-shm
+*.jsonl
