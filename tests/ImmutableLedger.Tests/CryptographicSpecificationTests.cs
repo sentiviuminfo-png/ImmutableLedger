@@ -227,6 +227,23 @@ public sealed class LiveDatabaseIntegrationTests
             return;
         }
 
+        var builder = new SqlConnectionStringBuilder(connStr);
+        if (string.IsNullOrWhiteSpace(builder.InitialCatalog) ||
+            string.Equals(builder.InitialCatalog, "master", StringComparison.OrdinalIgnoreCase))
+        {
+            const string testDb = "ImmutableLedgerTest";
+            await using (var masterConn = new SqlConnection(builder.ConnectionString))
+            {
+                await masterConn.OpenAsync();
+                await using var createDb = new SqlCommand(
+                    $"IF DB_ID(N'{testDb}') IS NULL CREATE DATABASE [{testDb}];", masterConn);
+                await createDb.ExecuteNonQueryAsync();
+            }
+
+            builder.InitialCatalog = testDb;
+            connStr = builder.ConnectionString;
+        }
+
         foreach (var useNativeLedger in new[] { true, false })
         {
             var tableName = $"LedgerIt_{Guid.NewGuid():N}"[..24];
