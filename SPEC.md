@@ -215,3 +215,52 @@ v3 = compute_v1_hash(
 assert v3 == "361afa09e3a353c0d99028a0cdc5b07209cd2eb2d0dc992db5a41cfd8a7b2738"
 print("All v1 test vectors verified.")
 ```
+
+---
+
+## 6. Cryptographic Signature Envelope & Signing Payload (`sig-v1`)
+
+Introduced in `v0.7.0`, `ImmutableLedger` defines a canonical signing payload (`sig-v1`) and structured `AuthoritySignature` envelope so cryptographic signatures can be verified **both** pre-append (inside `ILedgerAppendGuard`, before `SequenceNumber` or `PreviousEntryHash` exist) **and** offline post-append (via `immutable-ledger verify` or any cross-language verifier).
+
+### 6.1 `AuthoritySignature` Envelope Format
+
+Structured cryptographic signatures stored in `LedgerAppendRequest.AuthoritySignature` / `LedgerEntry.AuthoritySignature` use the canonical 3-part colon-delimited format:
+
+```text
+<algorithm>:<keyId>:<base64Signature>
+```
+
+| Segment | Rules |
+| :--- | :--- |
+| `<algorithm>` | Lowercase ASCII identifier (no `:` or whitespace). Standard values: `ed25519`, `ecdsa-p256`, `ecdsa-p384`, `ecdsa-p521`. |
+| `<keyId>` | Non-empty trusted key identifier (no `:` or whitespace), resolved by the verifier to a public key. |
+| `<base64Signature>` | Standard RFC 4648 Base64 encoding of raw signature bytes (64-byte RFC 8032 signature for `ed25519`; IEEE P1363 fixed-field concatenation by default for `ecdsa-*`). |
+
+### 6.2 Canonical Signing Payload (`sig-v1`)
+
+The signed message bytes are the UTF-8 encoding (no BOM) of 6 length-prefixed frames concatenated in exact order using the same `<length>:<value>|` / `-1:|` framing rules as `v1` entry hashing:
+
+| # | Field | Format | Nullable? |
+| :--- | :--- | :--- | :--- |
+| 1 | `FormatVersion` | Literal `"sig-v1"` | No |
+| 2 | `StreamId` | Exact stream identifier string | No |
+| 3 | `EventType` | Exact event type string | No |
+| 4 | `PayloadJson` | Exact UTF-8 JSON payload string | No |
+| 5 | `ContextSnapshotHash` | External context digest or `null` (`-1:|`) | Yes |
+| 6 | `ActorId` | Exact actor identifier string | No |
+
+### 6.3 `sig-v1` Golden Canonical Preimage Vector
+
+- `StreamId`: `agent:treasury:run-402`
+- `EventType`: `WireTransferSubmitted`
+- `PayloadJson`: `{"amount":12500,"currency":"SGD"}`
+- `ContextSnapshotHash`: `sha256:ctx-9a1f`
+- `ActorId`: `gateway:mcp-sg-01`
+
+**Canonical UTF-8 signing preimage**:
+```text
+6:sig-v1|22:agent:treasury:run-402|21:WireTransferSubmitted|33:{"amount":12500,"currency":"SGD"}|15:sha256:ctx-9a1f|17:gateway:mcp-sg-01|
+```
+
+> **Verification Security Note**: Ed25519 verifiers MUST reject non-canonical scalar values ($S \ge L$) per RFC 8032 Section 5.1.7 to prevent signature malleability. In production deployments, private signing keys should be held in an HSM/KMS or constant-time signer rather than in-process managed memory.
+
