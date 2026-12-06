@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <PackageId>ImmutableLedger.Cli</PackageId>
+    <AssemblyName>ImmutableLedger.Cli</AssemblyName>
+    <RootNamespace>ImmutableLedger.Cli</RootNamespace>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>immutable-ledger</ToolCommandName>
+    <Description>Standalone offline auditor CLI for verifying ImmutableLedger v1 SHA-256 hash chains and Ed25519/ECDSA signatures with zero network calls.</Description>
+    <PackageTags>immutable;ledger;audit;cli;verification;sha256;ed25519;ecdsa;compliance</PackageTags>
+    <IsPackable>true</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ImmutableLedger\ImmutableLedger.csproj" />
+  </ItemGroup>
+</Project>

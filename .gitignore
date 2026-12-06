@@ -8,3 +8,4 @@ artifacts/
 *.db-wal
 *.db-shm
 *.jsonl
+docs/

@@ -5,27 +5,6 @@ using ImmutableLedger.Hashing;
 namespace ImmutableLedger;
 
 /// <summary>
-/// Configuration options for <see cref="ImmutableLedgerClient"/>.
-/// </summary>
-public sealed class ImmutableLedgerOptions
-{
-    /// <summary>
-    /// Gets or sets the maximum number of retry attempts when an optimistic concurrency conflict occurs on a stream.
-    /// Defaults to <c>5</c>.
-    /// </summary>
-    public int MaxConcurrencyRetries { get; set; } = 5;
-
-    /// <summary>
-    /// Gets or sets the <see cref="JsonSerializerOptions"/> used by generic <see cref="IImmutableLedger.AppendAsync{TPayload}"/> calls.
-    /// Defaults to compact <see cref="JsonSerializerDefaults.Web"/> serialization.
-    /// </summary>
-    public JsonSerializerOptions JsonSerializerOptions { get; set; } = new(JsonSerializerDefaults.Web)
-    {
-        WriteIndented = false
-    };
-}
-
-/// <summary>
 /// Thread-safe default implementation of <see cref="IImmutableLedger"/> that coordinates per-stream locking,
 /// optimistic concurrency retries, SHA-256 hash chaining, and full stream verification.
 /// </summary>
@@ -80,6 +59,8 @@ public sealed class ImmutableLedgerClient : IImmutableLedger
             throw new ArgumentException("ActorId must be non-empty.", nameof(request));
         if (request.PayloadJson is null)
             throw new ArgumentException("PayloadJson cannot be null.", nameof(request));
+
+        await EvaluateAppendGuardsAsync(request, ct).ConfigureAwait(false);
 
         await EnsureInitializedAsync(ct).ConfigureAwait(false);
 
@@ -266,5 +247,79 @@ public sealed class ImmutableLedgerClient : IImmutableLedger
         }
 
         return results;
+    }
+
+    private async Task EvaluateAppendGuardsAsync(LedgerAppendRequest request, CancellationToken ct)
+    {
+        var guards = _options.AppendGuards;
+        if (guards is null || guards.Count == 0)
+        {
+            return;
+        }
+
+        for (var i = 0; i < guards.Count; i++)
+        {
+            var guard = guards[i];
+            if (guard is null)
+            {
+                if (_options.FailClosedOnGuardError)
+                {
+                    throw new LedgerAppendRejectedException(
+                        request.StreamId,
+                        $"AppendGuards[{i}]",
+                        "Configured append guard was null (fail-closed).",
+                        code: "GUARD_NULL");
+                }
+
+                continue;
+            }
+
+            var guardName = string.IsNullOrWhiteSpace(guard.Name) ? guard.GetType().Name : guard.Name;
+            LedgerGuardDecision? decision;
+            try
+            {
+                decision = await guard.EvaluateAsync(request, ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (LedgerAppendRejectedException)
+            {
+                throw;
+            }
+            catch (Exception ex) when (_options.FailClosedOnGuardError)
+            {
+                throw new LedgerAppendRejectedException(
+                    request.StreamId,
+                    guardName,
+                    $"Guard threw an unhandled exception (fail-closed): {ex.Message}",
+                    code: "GUARD_ERROR",
+                    innerException: ex);
+            }
+
+            if (decision is null)
+            {
+                throw new LedgerAppendRejectedException(
+                    request.StreamId,
+                    guardName,
+                    "Guard returned a null decision (fail-closed).",
+                    code: "GUARD_NULL_DECISION");
+            }
+
+            if (!decision.IsAllowed)
+            {
+                var effectiveGuardName = string.IsNullOrWhiteSpace(decision.GuardName) ? guardName : decision.GuardName;
+                var reason = string.IsNullOrWhiteSpace(decision.Reason)
+                    ? "Rejected by pre-append guard."
+                    : decision.Reason;
+
+                throw new LedgerAppendRejectedException(
+                    request.StreamId,
+                    effectiveGuardName,
+                    reason,
+                    decision.Code);
+            }
+        }
     }
 }

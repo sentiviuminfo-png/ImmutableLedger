@@ -18,5 +18,6 @@
     <ProjectReference Include="..\..\src\ImmutableLedger.PostgreSql\ImmutableLedger.PostgreSql.csproj" />
     <ProjectReference Include="..\..\src\ImmutableLedger.ImmuDb\ImmutableLedger.ImmuDb.csproj" />
     <ProjectReference Include="..\..\src\ImmutableLedger.AzureConfidentialLedger\ImmutableLedger.AzureConfidentialLedger.csproj" />
+    <ProjectReference Include="..\..\src\ImmutableLedger.Cli\ImmutableLedger.Cli.csproj" />
   </ItemGroup>
 </Project>
